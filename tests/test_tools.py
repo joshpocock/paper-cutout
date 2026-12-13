@@ -123,5 +123,42 @@ class BadInputTest(unittest.TestCase):
         self.assertEqual(len(rows), 13)
 
 
+class CutoutsTest(unittest.TestCase):
+    def test_white_sheet_splits_into_objects_and_gets_a_cut_line(self):
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        import cutouts as cut_mod
+        im = Image.new("RGB", (600, 400), "white")
+        d = ImageDraw.Draw(im)
+        d.rectangle((40, 60, 220, 300), fill="#c0281c")
+        d.ellipse((330, 80, 560, 320), fill="#1f6fd1")
+        pieces = cut_mod.cut_sheet_image(im)
+        self.assertEqual(len(pieces), 2)
+        self.assertLess(abs(pieces[0].width - 181), 12)              # the red block, cropped to itself
+        self.assertEqual(pieces[1].getpixel((0, 0))[3], 0)          # the white around the circle is gone
+        for p in pieces:
+            self.assertEqual(p.mode, "RGBA")
+            c = cut_mod.cut_line(p)
+            self.assertGreater(c.width, p.width)                    # the white scissor line is added
+
+    def test_busy_picture_is_kept_whole(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        import cutouts as cut_mod
+        im = Image.effect_noise((300, 200), 80).convert("RGB")
+        self.assertEqual(len(cut_mod.cut_sheet_image(im)), 1)
+
+
+class PlanCutoutsTest(unittest.TestCase):
+    def test_every_scene_gets_a_cutout_and_person_flag(self):
+        p = plan_mod.plan(timed(), cutouts=["cutout_01.png", "cutout_02.png"], person=False)
+        self.assertFalse(p["person"])
+        self.assertTrue(all(s.get("cutout") for s in p["scenes"]))
+
+
 if __name__ == "__main__":
     unittest.main()

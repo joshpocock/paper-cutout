@@ -1,16 +1,19 @@
 # Paper Cutout
 
-One Claude skill that turns a script, a photo and a voice into a paper cut-out stop-motion video, built in code. It replaces the video editor and the paid project files people sell for this look. Free, MIT, no signup, no API key, nothing to connect.
+One Claude skill that turns a script, a photo and a voice into a paper cut-out stop-motion video, built in code. Bring your own desk photos and cutouts (the exact ChatGPT prompts are included) or let it draw the desks itself. It replaces the video editor and the paid project files people sell for this look. Free, MIT, no signup, no API key, nothing to connect.
 
 ![Twelve frames from a real run of the skill](docs/sample-sheet.jpg)
 
-**No video editor, no AI video or image model. Your face is your real photo. Nothing is posted or uploaded: the video is a file on your computer.**
+**No video editor and no AI video model. The skill itself calls no AI and needs no key: the desks are drawn in code unless you give it your own pictures. Your face is your real photo. Nothing is posted or uploaded: the video is a file on your computer.**
 
 ## What you get
 
 - Your face as a paper sticker on a tiny body, with a border in your colour, that talks.
 - Six desks drawn in code: grid paper, cutting mat, kraft paper, felt, wood, cork.
 - Word tiles that drop in on the voice, a camera that pushes or pulls on every scene, paper hits.
+- Your own cutouts: drop in pictures (a ChatGPT sheet of objects on white, a screenshot) and it cuts each object out with a white scissor line and drops one on every scene.
+- Your own desks: photos of a cutting mat, oak, felt, kraft paper (or the ChatGPT prompts for them in [references/chatgpt-prompts.md](references/chatgpt-prompts.md)).
+- Stop motion done for you: every piece holds for two frames, then jumps a hair to its next pose, 16 times a second.
 - A scorecard that checks the plan against the five measured rules of the look before it renders.
 
 ## Install
@@ -44,6 +47,14 @@ python scripts/make.py paper/first-video --photo me.jpg --open me_open.jpg --tak
 ```
 
 Leave out `--take` to use a free voice made on your computer. Add `--size 1920x1080` for wide and `--accent "#C0281C"` for a different border.
+
+With your own pictures (made with the prompts in [references/chatgpt-prompts.md](references/chatgpt-prompts.md)):
+
+```
+python scripts/make.py paper/first-video --photo me.jpg --open me_open.jpg --take my_voice.m4a --desks my_desks --cutouts my_cutouts
+```
+
+Add `--no-person` for a video with words and cutouts only.
 
 ## One example, start to finish
 
@@ -89,7 +100,8 @@ The numbers behind each rule: [references/look-rules.md](references/look-rules.m
 | --- | --- | --- |
 | `scripts/make.py` | runs every step in order | standard library |
 | `scripts/person.py` | cuts you out, builds the sticker and the two mouths | Pillow, rembg for photos with a background |
-| `scripts/desks.py` | draws the six desks, paper fibre and grain | Pillow |
+| `scripts/desks.py` | draws the six desks (or uses your desk photos with `--from`), paper fibre and grain | Pillow |
+| `scripts/cutouts.py` | cuts your pictures into paper cutouts with a white scissor line | Pillow |
 | `scripts/voice.py` | your recording, or a free local voice | ffmpeg, or Node.js for the free voice |
 | `scripts/words.py` | when each word is spoken | standard library |
 | `scripts/plan.py` | one scene per phrase, written to `scenes.json` | standard library |
@@ -107,7 +119,8 @@ Tests: `python -m unittest discover -s tests`.
 - The mouth is a swap between your two whole photos, so the two need the same framing or the face jumps.
 - Use a head-and-shoulders photo. A photo that shows your whole upper body sits oddly on the tiny paper body.
 - It is built for short scripts: 30 to 120 words, 15 to 45 seconds.
-- The desks are drawn in code. It does not make props or hands; bring your own images if you want them.
+- It does not make pictures itself. The drawn desks are plain next to photos; for props, hands and photo desks bring your own pictures (the ChatGPT prompts that made the example's are in references/chatgpt-prompts.md).
+- Mostly white objects on a white background can lose part of their body when cut out. Use a light grey background for those.
 - The scorecard checks the plan, not the pixels. Always look at the frames.
 
 ## The fine print

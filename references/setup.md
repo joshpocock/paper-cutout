@@ -8,7 +8,7 @@ Clone it into the `skills` folder inside your Claude config folder, named `paper
 
 Windows (Command Prompt):
 ```
-git clone https://github.com/joshpocock/paper-cutout.git "%USERPROFILE%\.claude\skills\paper-cutout"
+git clone https://github.com/joshpocock/paper-cutout.git "%USERPROFILE%\.claude"\skills\paper-cutout
 ```
 
 Mac or Linux (untested on Mac):

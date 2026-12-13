@@ -102,10 +102,24 @@ def scene_html(i, s, d, person_aspect):
     ph = int(pw * person_aspect)
     tilt = [-4, 3, -2, 4][s.get("pose", 0) % 4]
     body = ""
-    # a sheet of paper under the person, and two bits of tape
-    body += piece(px - 40, py + 40, "", 0, -tilt * 2, "sheet sh", "background:%s;" % ("#EFE7D2" if i % 2 else "#F7F4EC"), pw + 80, int(ph * 0.92))
-    body += piece(px, py, '<img class="m0" src="assets/person_0.png"><img class="m1" src="assets/person_1.png">', 0, tilt, "person sh", "", pw, ph)
-    body += piece(px + pw - 120, py + 10, "", 0, 30 + tilt, "tape shs", "", 190, 54)
+    # your cutouts: the planned one for this scene, then any you placed by hand ("cutouts": [{src, x, y, w, t, rot}])
+    if s.get("cutout"):
+        cw = int(W * (0.22 if wide else 0.40))
+        cx = int(W * (0.56 if (wide and i % 2 == 0) else 0.04 if wide else (0.55 if i % 2 == 0 else 0.05)))
+        cy = int(H * (0.60 if wide else 0.70))
+        if not d.get("person", True):            # no paper person: the cutout is the picture, big and in the middle
+            cw = int(W * (0.36 if wide else 0.66))
+            cx = int((W * (0.73 if i % 2 == 0 else 0.27) if wide else W * 0.5) - cw / 2 + (24 if i % 2 else -24))
+            cy = int(H * (0.18 if wide else 0.48))
+        body += piece(cx, cy, '<img src="assets/%s">' % html.escape(s["cutout"]), 0, [-7, 6, -4, 8][i % 4], "cut sh", "", cw)
+    for c in s.get("cutouts", []):
+        body += piece(int(c["x"]), int(c["y"]), '<img src="assets/%s">' % html.escape(c["src"]), c.get("t", 0), c.get("rot", 0),
+                      "cut sh", "", int(c["w"]), drop=bool(c.get("drop", True)))
+    if d.get("person", True):
+        # a sheet of paper under the person, and two bits of tape
+        body += piece(px - 40, py + 40, "", 0, -tilt * 2, "sheet sh", "background:%s;" % ("#EFE7D2" if i % 2 else "#F7F4EC"), pw + 80, int(ph * 0.92))
+        body += piece(px, py, '<img class="m0" src="assets/person_0.png"><img class="m1" src="assets/person_1.png">', 0, tilt, "person sh", "", pw, ph)
+        body += piece(px + pw - 120, py + 10, "", 0, 30 + tilt, "tape shs", "", 190, 54)
     # word tiles, sized to fit their column
     sizes = [min(230 if wide else 250, (tb[2] - 52) / (CHAR_W * max(2, len(t["text"])))) for t in s["tiles"]]
     total = sum(z + 46 for z in sizes)
@@ -148,6 +162,7 @@ PAGE = r'''<!doctype html>
   .tile::after, .sheet::after { content: ""; position: absolute; inset: 0; background: url("assets/paper.jpg") center / 900px auto; mix-blend-mode: multiply; opacity: .8; pointer-events: none; }
   .tape { background: rgba(240,226,170,.82); }
   .person img { position: absolute; left: 0; top: 0; width: 100%; display: block; }
+  .cut img { width: 100%; display: block; }
   .person .m1 { opacity: 0; }
   #grain { position: absolute; inset: -200px; z-index: 60; background: url("assets/grain.png") 0 0 / 512px 512px; opacity: .14; mix-blend-mode: multiply; pointer-events: none; }
   #vig { position: absolute; inset: 0; z-index: 62; background: radial-gradient(ellipse at 50% 48%, transparent 54%, rgba(0,0,0,.4) 100%); pointer-events: none; }
@@ -214,13 +229,17 @@ def main():
         die("no %s. Run plan.py first." % (job / "scenes.json"))
     d = load_json(job / "scenes.json")
     assets = job / "assets"
-    for needed in ("person_0.png", "person_1.png", "desk_grid.jpg", "paper.jpg", "grain.png"):
+    needs = ("desk_grid.jpg", "paper.jpg", "grain.png") + (("person_0.png", "person_1.png") if d.get("person", True) else ())
+    needs += tuple(sorted({s["cutout"] for s in d["scenes"] if s.get("cutout")} | {c["src"] for s in d["scenes"] for c in s.get("cutouts", [])}))
+    for needed in needs:
         if not (assets / needed).exists():
             die("missing %s. Run person.py and desks.py first." % (assets / needed))
     (assets / "fonts").mkdir(exist_ok=True)
     shutil.copy(ROOT / "kit" / "fonts" / "Anton-Regular.ttf", assets / "fonts" / "Anton-Regular.ttf")
     aspect = 1180 / 900
     try:
+        if not d.get("person", True):
+            raise ImportError
         from PIL import Image
         with Image.open(assets / "person_0.png") as im:
             aspect = im.height / im.width

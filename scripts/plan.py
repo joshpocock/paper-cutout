@@ -46,7 +46,7 @@ def chunk_words(words):
     return tiles
 
 
-def plan(words, size=(1080, 1920), accent="#BA9926"):
+def plan(words, size=(1080, 1920), accent="#BA9926", cutouts=None, person=True):
     tiles = chunk_words(words)
     groups, cur = [], []
     for t in tiles:
@@ -76,8 +76,10 @@ def plan(words, size=(1080, 1920), accent="#BA9926"):
     duration = round(words[-1]["end"] + 0.7, 3)
     for i, s in enumerate(scenes):
         s["end"] = scenes[i + 1]["start"] if i + 1 < len(scenes) else duration
+        if cutouts:
+            s["cutout"] = cutouts[i % len(cutouts)]   # one of your cutouts on every scene
     return {"size": list(size), "fps": FPS, "poses_per_second": POSES_PER_SECOND, "accent": accent, "word_overshoot": 0,
-            "cut_lead_frames": CUT_LEAD_FRAMES, "duration": duration, "scenes": scenes}
+            "cut_lead_frames": CUT_LEAD_FRAMES, "duration": duration, "person": person, "scenes": scenes}
 
 
 def main():
@@ -85,13 +87,16 @@ def main():
     ap.add_argument("job")
     ap.add_argument("--size", default="1080x1920", help="1080x1920 (vertical) or 1920x1080 (wide)")
     ap.add_argument("--accent", default="#BA9926", help="your border and highlight colour")
+    ap.add_argument("--no-person", action="store_true", help="no paper person: words and cutouts only")
     a = ap.parse_args()
     job = Path(a.job)
     wp = job / "audio" / "words.json"
     if not wp.exists():
         die("no %s. Run words.py first." % wp)
     w, h = (int(x) for x in a.size.lower().split("x"))
-    data = plan(load_json(wp), (w, h), a.accent)
+    cj = job / "assets" / "cutouts.json"
+    cutouts = [c["src"] for c in load_json(cj)] if cj.exists() else None
+    data = plan(load_json(wp), (w, h), a.accent, cutouts, not a.no_person)
     save_json(job / "scenes.json", data)
     n = len(data["scenes"])
     say("%d scenes over %.1f s (about one every %.2f s)" % (n, data["duration"], data["duration"] / n))

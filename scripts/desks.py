@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Draw the desks in code: grid paper, cutting mat, kraft paper, felt, wood, cork. Plus paper fibre and grain.
 
-  python scripts/desks.py JOB
+  python scripts/desks.py JOB [--from my_desks/]
+
+--from: use your own desk photos instead (any PNG or JPG, for example ChatGPT images made with the desk prompt
+in references/chatgpt-prompts.md). They fill the six desk slots in order, repeating if you give fewer than six.
 
 Writes JOB/assets/desk_<name>.jpg, paper.jpg and grain.png. Needs Pillow. Nothing is downloaded or generated
 by an AI model: every surface is drawn, then given fibre, a lamp in one corner and a dark edge so it is not flat.
@@ -88,18 +91,30 @@ DESKS = {"grid": grid, "mat": mat, "kraft": kraft, "felt": felt, "wood": wood, "
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("job")
+    ap.add_argument("--from", dest="src", help="a folder of your own desk photos to use instead of the drawn desks")
     a = ap.parse_args()
     try:
         from PIL import Image
     except ImportError:
         die("Pillow is missing. Run: pip install pillow")
     assets = job_dir(a.job) / "assets"
-    for name, fn in DESKS.items():
-        _light(fn().convert("RGB")).save(assets / ("desk_%s.jpg" % name), quality=88)
+    photos = []
+    if a.src:
+        src = Path(a.src)
+        photos = sorted(p for p in src.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")) if src.is_dir() else []
+        if not photos:
+            die("no desk photos in %s (PNG, JPG or WEBP)" % src)
+    for i, (name, fn) in enumerate(DESKS.items()):
+        if photos:
+            im = Image.open(photos[i % len(photos)]).convert("RGB")
+            f = S / max(im.size)
+            im.resize((int(im.width * f), int(im.height * f)), Image.LANCZOS).save(assets / ("desk_%s.jpg" % name), quality=88)
+        else:
+            _light(fn().convert("RGB")).save(assets / ("desk_%s.jpg" % name), quality=88)
     _tint(_noise((900, 900), 14), "#d8d4c8", "#ffffff").save(assets / "paper.jpg", quality=88)
     n = Image.effect_noise((512, 512), 60)
     Image.merge("RGB", (n, n, n)).save(assets / "grain.png")
-    say("6 desks, paper fibre and grain saved to %s" % assets)
+    say("6 desks (%s), paper fibre and grain saved to %s" % ("your %d photos" % len(photos) if photos else "drawn", assets))
 
 
 if __name__ == "__main__":
