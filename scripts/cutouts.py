@@ -87,21 +87,18 @@ def _components(fg, w, h):
 
 
 def _close_and_fill(mask):
-    """Fill white parts of an object (a white slate, a glue stick body) that the backdrop cut ate.
-    Close small gaps, then fill everything the outside cannot reach. Done at quarter size for speed."""
+    """Fill holes inside an object (the white middle of a mug or a roll of tape) that the backdrop cut ate.
+    Only what the outside cannot reach is filled, so the outline stays exactly where it was."""
     from PIL import Image, ImageChops, ImageFilter
     w, h = mask.size
-    q = 4
+    q = 3
     sm = mask.resize((max(1, w // q), max(1, h // q)), Image.BILINEAR).point(lambda v: 255 if v > 100 else 0)
-    k = max(3, int(max(sm.size) * 0.07)) | 1
-    k = min(k, 15)
-    closed = sm.filter(ImageFilter.MaxFilter(k)).filter(ImageFilter.MinFilter(k))
+    closed = sm.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
     outside = _flood_from_edges(ImageChops.invert(closed))
     filled = Image.new("L", sm.size, 0)
     filled.putdata([0 if v else 255 for v in outside])
-    big = filled.resize((w, h), Image.BILINEAR).point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.MinFilter(13))
-    return ImageChops.lighter(mask, big)          # the outline stays the sharp full-size one
-
+    big = filled.resize((w, h), Image.BILINEAR).point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.MinFilter(5))
+    return ImageChops.lighter(mask, big)
 
 def cut_sheet(path):
     """One picture file in, a list of RGBA cutouts out (no cut line yet)."""
